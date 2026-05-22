@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgriBot Cloud Dashboard</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap"
+    rel="stylesheet">
+  <script src="https://unpkg.com/@supabase/supabase-js@2.42.0/dist/umd/supabase.js"></script>
+
+  <style>
+    :root {
+      --bg: #0a0f0a;
+      --surface: #111811;
+      --border: #1e2e1e;
+      --green: #4ade80;
+      --green-dim: #166534;
+      --blue: #38bdf8;
+      --orange: #fb923c;
+      --red: #f87171;
+      --yellow: #facc15;
+      --text: #d1fae5;
+      --muted: #4b7a5a;
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'IBM Plex Sans', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10, 15, 10, 0.95);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .header-title {
+      font-family: var(--mono);
+      font-size: 1.1rem;
+      color: var(--green);
+      letter-spacing: 3px;
+      font-weight: 600;
+    }
+
+    .server-status {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 4px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--muted);
+      color: var(--muted);
+      letter-spacing: 1px;
+      transition: all 0.3s;
+    }
+
+    .server-status.online {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 20px 28px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.3);
+    }
+
+    .card-title {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 2px;
+      color: var(--green);
+      text-transform: uppercase;
+    }
+
+    .card-body {
+      padding: 16px;
+    }
+
+    .phase-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .phase-button {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 18px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: left;
+      width: 100%;
+      color: var(--text);
+      font-family: var(--sans);
+    }
+
+    .phase-button:hover {
+      transform: translateX(4px);
+    }
+
+    .phase-button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .phase-button.p1:hover {
+      border-color: var(--blue);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .phase-button.p2:hover {
+      border-color: var(--green);
+      background: rgba(74, 222, 128, 0.06);
+    }
+
+    .phase-button.p3:hover {
+      border-color: var(--yellow);
+      background: rgba(250, 204, 21, 0.06);
+    }
+
+    .phase-icon {
+      font-size: 1.4rem;
+      flex-shrink: 0;
+    }
+
+    .phase-info {
+      flex: 1;
+    }
+
+    .phase-name {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .phase-desc {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* AI Card Styles */
+    .ai-card {
+      grid-column: 1 / -1;
+      border-color: var(--blue);
+    }
+
+    .ai-header {
+      color: var(--blue);
+    }
+
+    .ai-reasoning {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      line-height: 1.6;
+      padding: 12px;
+      background: rgba(56, 189, 248, 0.1);
+      border-left: 4px solid var(--blue);
+      margin-bottom: 10px;
+      border-radius: 4px;
+    }
+
+    .ai-action {
+      font-weight: 600;
+      color: var(--green);
+      margin-top: 5px;
+    }
+
+    .sensor-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+
+    .sensor-row:last-child {
+      border-bottom: none;
+    }
+
+    .sensor-label {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 1px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .sensor-value {
+      font-family: var(--mono);
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--green);
+      text-align: right;
+    }
+
+    .sensor-bar-wrap {
+      grid-column: 1 / -1;
+      height: 2px;
+      background: var(--border);
+      border-radius: 1px;
+      margin-top: -6px;
+    }
+
+    .sensor-bar {
+      height: 100%;
+      border-radius: 1px;
+      background: var(--green);
+      transition: width 0.8s ease;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    .status-item {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .status-label {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 2px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .status-value {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      transition: color 0.3s;
+    }
+
+    .status-value.active {
+      color: var(--green);
+    }
+
+    .status-value.warning {
+      color: var(--orange);
+    }
+
+    .camera-card {
+      grid-column: 1 / -1;
+    }
+
+    .camera-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .cam-slot {
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      aspect-ratio: 4/3;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cam-slot img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .cam-slot.loaded img {
+      display: block;
+    }
+
+    .cam-placeholder {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+
+    .cam-slot.loaded .cam-placeholder {
+      display: none;
+    }
+
+    .cam-label {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(0, 0, 0, 0.8);
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      padding: 2px 7px;
+      border-radius: 2px;
+    }
+
+    .last-update {
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      color: var(--muted);
+      margin-left: auto;
+      letter-spacing: 1px;
+    }
+
+    @media (max-width: 800px) {
+      main {
+        grid-template-columns: 1fr;
+        padding: 12px;
+      }
+
+      .camera-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="header-title">AGRIBOT CLOUD · FIELD MONITOR</div>
+    <div class="server-status" id="dbStatus">● CONNECTING TO SUPABASE...</div>
+  </header>
+
+  <main>
+
+    <!-- AI Automation Panel -->
+    <div class="card ai-card">
+      <div class="card-header">
+        <span class="card-title ai-header">GROQ AI · LATEST DECISION</span>
+        <span class="last-update" id="aiTime">WAITING...</span>
+      </div>
+      <div class="card-body" id="aiBody">
+        <div class="ai-reasoning" id="aiReasoning">Waiting for first AI evaluation...</div>
+        <div class="ai-action" id="aiAction">Action Taken: -</div>
+      </div>
+    </div>
+
+    <!-- Manual Phase Control -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">MANUAL CONTROL</span>
+        <span class="last-update">OVERRIDES AI</span>
+      </div>
+      <div class="card-body">
+        <div class="phase-buttons">
+          <button class="phase-button p1" onclick="queueCommand(1)">
+            <span class="phase-icon">🌱</span>
+            <div class="phase-info">
+              <div class="phase-name">Read Sensors Immediately</div>
+              <div class="phase-desc">Forces ESP32 to read sensors instead of waiting 10m</div>
+            </div>
+          </button>
+          <button class="phase-button p2" onclick="promptIrrigation()">
+            <span class="phase-icon">💧</span>
+            <div class="phase-info">
+              <div class="phase-name">Force Irrigation</div>
+              <div class="phase-desc">Opens valve manually</div>
+            </div>
+          </button>
+          <button class="phase-button p3" onclick="queueCommand(3)">
+            <span class="phase-icon">📷</span>
+            <div class="phase-info">
+              <div class="phase-name">Camera Scan</div>
+              <div class="phase-desc">Captures 4 directions</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sensor Readings -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">LIVE SENSORS</span>
+        <span class="last-update" id="sensorTime">NO DATA</span>
+      </div>
+      <div class="card-body">
+        <div class="sensor-row">
+          <span class="sensor-label">SOIL MOISTURE</span>
+          <span class="sensor-value" id="valSoil">—</span>
+          <div class="sensor-bar-wrap">
+            <div class="sensor-bar" id="barSoil" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="sensor-row">
+          <span class="sensor-label">TEMPERATURE</span>
+          <span class="sensor-value" id="valTemp">—</span>
+        </div>
+        <div class="sensor-row">
+          <span class="sensor-label">HUMIDITY</span>
+          <span class="sensor-value" id="valHum">—</span>
+          <div class="sensor-bar-wrap">
+            <div class="sensor-bar" id="barHum" style="width:0%; background:var(--blue)"></div>
+          </div>
+        </div>
+        <div class="sensor-row">
+          <span class="sensor-label">FLOW RATE</span>
+          <span class="sensor-value" id="valFlow">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Device Status -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">DEVICE STATUS</span>
+        <span class="last-update" id="statusTime">—</span>
+      </div>
+      <div class="card-body">
+        <div class="status-grid">
+          <div class="status-item">
+            <div class="status-label">ACTIVE PHASE</div>
+            <div class="status-value" id="statusPhase">IDLE</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">VALVE</div>
+            <div class="status-value" id="statusValve">OFF</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">STEPPER</div>
+            <div class="status-value" id="statusStepper">IDLE</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Camera Images -->
+    <div class="card camera-card">
+      <div class="card-header">
+        <span class="card-title">CLOUD STORAGE VIEWER</span>
+        <button onclick="loadImages()"
+          style="margin-left:auto; background:transparent; border:1px solid var(--border); color:var(--muted); padding:2px 10px; border-radius:3px; font-family:var(--mono); font-size:0.62rem; cursor:pointer;">REFRESH</button>
+      </div>
+      <div class="card-body">
+        <div class="camera-grid">
+          <div class="cam-slot" id="slot-north"><span class="cam-label">NORTH</span><img id="img-north">
+            <div class="cam-placeholder">NO IMAGE</div>
+          </div>
+          <div class="cam-slot" id="slot-east"><span class="cam-label">EAST</span><img id="img-east">
+            <div class="cam-placeholder">NO IMAGE</div>
+          </div>
+          <div class="cam-slot" id="slot-south"><span class="cam-label">SOUTH</span><img id="img-south">
+            <div class="cam-placeholder">NO IMAGE</div>
+          </div>
+          <div class="cam-slot" id="slot-west"><span class="cam-label">WEST</span><img id="img-west">
+            <div class="cam-placeholder">NO IMAGE</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // ==========================================
+    // CONFIGURATION - PASTE YOUR KEYS HERE!
+    // ==========================================
+    const SUPABASE_URL = "https://wxkulujejxalblfecqhr.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind4a3VsdWplanhhbGJsZmVjcWhyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMDY5NDYsImV4cCI6MjA5MTg4Mjk0Nn0.DquwWijyR7y6B4sLutMU5Kr8MhU-1XTWXzJJxQTMSNg";
+
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // ==========================================
+    // INITIAL DATA LOAD
+    // ==========================================
+    async function init() {
+      document.getElementById('dbStatus').textContent = '● CONNECTED TO CLOUD';
+      document.getElementById('dbStatus').classList.add('online');
+
+      // Load latest sensor
+      const { data: sData } = await supabase.from('sensor_readings').select('*').order('recorded_at', { ascending: false }).limit(1);
+      if (sData?.length) updateSensorUI(sData[0]);
+
+      // Load device status
+      const { data: dData } = await supabase.from('device_status').select('*').eq('id', 1).single();
+      if (dData) updateStatusUI(dData);
+
+      // Load AI logic
+      const { data: aiData } = await supabase.from('ai_log').select('*').order('created_at', { ascending: false }).limit(1);
+      if (aiData?.length) updateAI_UI(aiData[0]);
+
+      loadImages();
+      setupRealtime();
+    }
+
+    // ==========================================
+    // REALTIME SUBSCRIPTIONS
+    // ==========================================
+    function setupRealtime() {
+      supabase.channel('public')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sensor_readings' }, payload => {
+          updateSensorUI(payload.new);
+        })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'device_status' }, payload => {
+          updateStatusUI(payload.new);
+        })
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ai_log' }, payload => {
+          updateAI_UI(payload.new);
+        })
+        .subscribe();
+    }
+
+    // ==========================================
+    // UI UPDATES
+    // ==========================================
+    function updateSensorUI(d) {
+      document.getElementById("valSoil").textContent = d.soil_moisture.toFixed(1) + " %";
+      document.getElementById("valTemp").textContent = d.temperature.toFixed(1) + " °C";
+      document.getElementById("valHum").textContent = d.humidity.toFixed(1) + " %";
+      document.getElementById("valFlow").textContent = d.flow_rate.toFixed(2) + " L/min";
+      document.getElementById("barSoil").style.width = Math.min(d.soil_moisture, 100) + "%";
+      document.getElementById("barHum").style.width = Math.min(d.humidity, 100) + "%";
+      document.getElementById("sensorTime").textContent = "UPDATED: " + new Date(d.recorded_at).toLocaleTimeString();
+    }
+
+    function updateStatusUI(d) {
+      const p = document.getElementById("statusPhase");
+      p.textContent = d.phase; p.className = "status-value" + (d.phase !== "IDLE" ? " active" : "");
+
+      const v = document.getElementById("statusValve");
+      v.textContent = d.valve_open ? "OPEN" : "OFF"; v.className = "status-value" + (d.valve_open ? " warning" : "");
+
+      const s = document.getElementById("statusStepper");
+      s.textContent = d.stepper_active ? "ACTIVE" : "IDLE"; s.className = "status-value" + (d.stepper_active ? " active" : "");
+
+      document.getElementById("statusTime").textContent = "LATEST: " + new Date(d.updated_at).toLocaleTimeString();
+    }
+
+    function updateAI_UI(d) {
+      document.getElementById("aiReasoning").textContent = d.decision;
+      document.getElementById("aiAction").textContent = "Action Taken: " + d.action_taken;
+      document.getElementById("aiTime").textContent = new Date(d.created_at).toLocaleTimeString();
+    }
+
+    // ==========================================
+    // ACTIONS
+    // ==========================================
+    async function queueCommand(phase, duration = null) {
+      const payload = { phase, source: 'manual' };
+      if (duration) payload.duration = duration;
+
+      const { error } = await supabase.from('commands').insert(payload);
+      if (error) alert('Failed to queue command: ' + error.message);
+      else alert('Command queued for ESP32');
+    }
+
+    function promptIrrigation() {
+      const duration = prompt("Enter irrigation duration in seconds:", "120");
+      if (duration && !isNaN(duration)) {
+        queueCommand(2, parseInt(duration));
+      }
+    }
+
+    async function loadImages() {
+      ['north', 'east', 'south', 'west'].forEach(dir => {
+        // Generate public URL, appending timestamp to bypass browser cache
+        const { data } = supabase.storage.from('agribot_images').getPublicUrl(dir + '.jpg');
+        const imgEl = document.getElementById('img-' + dir);
+        imgEl.src = data.publicUrl + "?t=" + new Date().getTime();
+        imgEl.onload = () => document.getElementById('slot-' + dir).classList.add('loaded');
+      });
+    }
+
+    // Start
+    init();
+  </script>
+</body>
+
+</html>
